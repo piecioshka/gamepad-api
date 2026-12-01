@@ -9,7 +9,8 @@
         "url": "https://piecioshka.pl"
     },
     "scripts": {
-        "build": "webpack"
+        "build": "webpack",
+        "prepack": "npm run build"
     },
     "dependencies": {
         "super-event-emitter": "^4.1.3"
