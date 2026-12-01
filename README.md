@@ -21,16 +21,29 @@ npm install gamepad-api
 ```
 
 ```javascript
-Gamepad.on('SUPPORTED_EVENT', function () {
-  // do something ...
+const GamepadAPI = require('gamepad-api'); // or: import GamepadAPI from 'gamepad-api';
+
+GamepadAPI.on('shape:cross', function () {
+    // jump!
+});
+
+GamepadAPI.on('joystick:left', function (direction) {
+    // { up, down, left, right, x, y }
 });
 ```
+
+With a `<script>` tag (e.g. `https://unpkg.com/gamepad-api`) the library is available as `window.GamepadAPI`. Note that `window.Gamepad` is the browser's own interface, not this library.
+
+The first connected pad is read every `GamepadAPI.POLL_INTERVAL` ms (180) and an event is emitted for every pressed button, so a held button repeats its event. To read the pad in your own game loop, call `GamepadAPI.poll()`.
+
+Buttons follow the [W3C standard mapping](https://www.w3.org/TR/gamepad/#remapping) used by modern browsers for Xbox, PlayStation and most other pads. Requiring the package on the server (SSR) is safe.
 
 ## API / Supported events
 
  - Joysticks
      - `joystick:left` - when user use left joystick
      - `joystick:right` - when user use right joystick
+     - payload: `{ up, down, left, right, x, y }`, a direction is `true` when the stick leans more than `GamepadAPI.AXIS_THRESHOLD` (0.5), `x` and `y` are the raw values from -1 to 1
 
  - Arrows
      - `arrow:up`

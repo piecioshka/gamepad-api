@@ -1,213 +1,50 @@
-// # Gamepad
+// # Gamepad API
 //
-// ### _Service to handle Gamepad joysticks_.
+// ### _Events for the first connected gamepad_.
 //
-// Example, how connect to *Gamepad API*.
 // ```js
-// Gamepad.on('joystick.left', function (params) {
-//     console.log('move left joystick', params.direction);
+// const GamepadAPI = require('gamepad-api');
+//
+// GamepadAPI.on('joystick:left', function (direction) {
+//     console.log('move left joystick', direction);
 // });
 // ```
 //
-// ### _Connect your gamepad and go!_
+// Buttons follow the W3C "standard" mapping:
+// https://www.w3.org/TR/gamepad/#remapping
 
 'use strict';
 
-// Outer reference to use and observe about emit events.
-var Gamepad;
+var SuperEventEmitter = require('super-event-emitter').SuperEventEmitter;
 
-// Instance of interval, which scan about joysticks moves.
-var waiting;
+// Indexes of `gamepad.buttons` in the standard mapping.
+var BUTTONS = {
+    CROSS: 0,
+    CIRCLE: 1,
+    SQUARE: 2,
+    TRIANGLE: 3,
+    L1: 4,
+    R1: 5,
+    L2: 6,
+    R2: 7,
+    SELECT: 8,
+    START: 9,
+    UP: 12,
+    DOWN: 13,
+    LEFT: 14,
+    RIGHT: 15,
+    PS: 16
+};
 
-// Event management.
-var EventEmitter = require('super-event-emitter');
+// Indexes of `gamepad.axes` in the standard mapping.
+var AXES = {
+    LEFT_X: 0,
+    LEFT_Y: 1,
+    RIGHT_X: 2,
+    RIGHT_Y: 3
+};
 
-// Check that browser support game pads.
-var isSupportGamepad = Object.prototype.hasOwnProperty.call(window, 'GamepadEvent');
-
-/**
- * Return from GamepadList active pad or null.
- *
- * @returns {Gamepad|null}
- */
-function getActivePad() {
-    var i;
-    // Get information from browser, about connected game pads.
-    var padlist = window.navigator.getGamepads();
-
-    for (i = 0; i < Gamepad.MAX_PADS; ++i) {
-        if (padlist[i] && padlist[i].connected) {
-            return padlist[i];
-        }
-    }
-
-    return null;
-}
-
-/**
- * Support arrows: UP, RIGHT, DOWN, LEFT.
- *
- * @param {Gamepad} pad
- */
-function handleArrows(pad) {
-    if (pad.buttons[4].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.ARROW_UP);
-    }
-
-    if (pad.buttons[5].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.ARROW_RIGHT);
-    }
-
-    if (pad.buttons[6].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.ARROW_DOWN);
-    }
-
-    if (pad.buttons[7].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.ARROW_LEFT);
-    }
-}
-
-/**
- * Handle shapes: Triangle, Circle, Cross, Square.
- *
- * @param {Gamepad} pad
- */
-function handleShapes(pad) {
-    if (pad.buttons[12].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SHAPE_TRIANGLE);
-    }
-
-    if (pad.buttons[13].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SHAPE_CIRCLE);
-    }
-
-    if (pad.buttons[14].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SHAPE_CROSS);
-    }
-
-    if (pad.buttons[15].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SHAPE_SQUARE);
-    }
-}
-
-/**
- * Handle special buttons: Select, Start, PS
- *
- * @param {Gamepad} pad
- */
-function handleSpecial(pad) {
-    if (pad.buttons[0].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SPECIAL_SELECT);
-    }
-
-    if (pad.buttons[3].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SPECIAL_START);
-    }
-
-    if (pad.buttons[16].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.SPECIAL_PS);
-    }
-}
-
-/**
- * Handle extras buttons: L1, L2, R1, R2
- *
- * @param {Gamepad} pad
- */
-function handleExtras(pad) {
-    if (pad.buttons[10].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.EXTRA_L1);
-    }
-
-    if (pad.buttons[8].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.EXTRA_L2);
-    }
-
-    if (pad.buttons[11].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.EXTRA_R1);
-    }
-
-    if (pad.buttons[9].pressed) {
-        Gamepad.emit(Gamepad.EVENTS.EXTRA_R2);
-    }
-}
-
-/**
- * Analyze game pad axes, and emit event.
- *
- * @param {Gamepad} pad
- */
-function handleJoysticks(pad) {
-    var leftStatuses = [];
-    var rightStatuses = [];
-    var len = pad.axes.length;
-
-    // Warning!
-    // Windows 8 (Chrome) - right joystick (up / down) is 6th value in array `pad.axes`
-    // Mac OS X (Firefox) - right joystick (up / down) is 4th value.
-
-    var left = {
-        right: (pad.axes[0] === 1),
-        left: (pad.axes[0] === -1),
-        down: (pad.axes[1] === 1),
-        up: (pad.axes[1] === -1)
-    };
-    var right = {
-        right: (pad.axes[2] === 1),
-        left: (pad.axes[2] === -1),
-        down: (pad.axes[len - 1] === 1),
-        up: (pad.axes[len - 1] === -1)
-    };
-
-    // Check activity of left joystick
-    Object.keys(left).forEach(function (dir) {
-        leftStatuses.push(left[dir]);
-    });
-
-    // If any direction was choose emit event.
-    if (leftStatuses.indexOf(true) !== -1) {
-        Gamepad.emit(Gamepad.EVENTS.JOYSTICK_LEFT, left);
-    }
-
-    // Check activity of right joystick
-    Object.keys(right).forEach(function (dir) {
-        rightStatuses.push(right[dir]);
-    });
-
-    // If any direction was choose emit event.
-    if (rightStatuses.indexOf(true) !== -1) {
-        Gamepad.emit(Gamepad.EVENTS.JOYSTICK_RIGHT, right);
-    }
-}
-
-// Handle game pad actions.
-function update() {
-    // Get active pad.
-    var activePad = getActivePad();
-
-    // If any active do nothing.
-    if (!activePad) {
-        return;
-    }
-
-    handleJoysticks(activePad);
-    handleArrows(activePad);
-    handleShapes(activePad);
-    handleSpecial(activePad);
-    handleExtras(activePad);
-
-    // Run as quick as browser can.
-    // window.requestAnimationFrame(update, document.body);
-    // window.requestAnimationFrame(update);
-}
-
-// Global API object.
-Gamepad = {};
-
-// Maximum number of connected pads.
-Gamepad.MAX_PADS = 4;
-
-Gamepad.EVENTS = {
+var EVENTS = {
     ARROW_UP: 'arrow:up',
     ARROW_RIGHT: 'arrow:right',
     ARROW_DOWN: 'arrow:down',
@@ -232,28 +69,133 @@ Gamepad.EVENTS = {
     JOYSTICK_RIGHT: 'joystick:right'
 };
 
-// Extend Gamepad of events.
-EventEmitter.mixin(Gamepad);
+// Button index => event, in the order events are emitted.
+var BUTTON_EVENTS = [
+    [BUTTONS.UP, EVENTS.ARROW_UP],
+    [BUTTONS.RIGHT, EVENTS.ARROW_RIGHT],
+    [BUTTONS.DOWN, EVENTS.ARROW_DOWN],
+    [BUTTONS.LEFT, EVENTS.ARROW_LEFT],
+    [BUTTONS.TRIANGLE, EVENTS.SHAPE_TRIANGLE],
+    [BUTTONS.CIRCLE, EVENTS.SHAPE_CIRCLE],
+    [BUTTONS.CROSS, EVENTS.SHAPE_CROSS],
+    [BUTTONS.SQUARE, EVENTS.SHAPE_SQUARE],
+    [BUTTONS.SELECT, EVENTS.SPECIAL_SELECT],
+    [BUTTONS.START, EVENTS.SPECIAL_START],
+    [BUTTONS.PS, EVENTS.SPECIAL_PS],
+    [BUTTONS.L1, EVENTS.EXTRA_L1],
+    [BUTTONS.L2, EVENTS.EXTRA_L2],
+    [BUTTONS.R1, EVENTS.EXTRA_R1],
+    [BUTTONS.R2, EVENTS.EXTRA_R2]
+];
 
-if (isSupportGamepad) {
+var Gamepad = SuperEventEmitter.mixin({});
+
+// Maximum number of connected pads.
+Gamepad.MAX_PADS = 4;
+
+// How often (ms) a connected pad is read. Held buttons repeat their event.
+Gamepad.POLL_INTERVAL = 180;
+
+// How far (0-1) a stick must lean to count as a direction (ignores drift).
+Gamepad.AXIS_THRESHOLD = 0.5;
+
+Gamepad.EVENTS = EVENTS;
+Gamepad.BUTTONS = BUTTONS;
+
+var timer = null;
+
+function getPads() {
+    var nav = typeof navigator === 'undefined' ? null : navigator;
+    if (!nav || typeof nav.getGamepads !== 'function') {
+        return [];
+    }
+    return Array.prototype.slice.call(nav.getGamepads() || [], 0, Gamepad.MAX_PADS);
+}
+
+/**
+ * Return the first connected pad or null.
+ *
+ * @returns {Gamepad|null}
+ */
+function getActivePad() {
+    var pads = getPads();
+    for (var i = 0; i < pads.length; ++i) {
+        if (pads[i] && pads[i].connected) {
+            return pads[i];
+        }
+    }
+    return null;
+}
+
+function isPressed(pad, index) {
+    return Boolean(pad.buttons[index] && pad.buttons[index].pressed);
+}
+
+function stickState(pad, axisX, axisY) {
+    var x = Number(pad.axes[axisX]) || 0;
+    var y = Number(pad.axes[axisY]) || 0;
+    var limit = Gamepad.AXIS_THRESHOLD;
+    return {
+        right: x >= limit,
+        left: x <= -limit,
+        down: y >= limit,
+        up: y <= -limit,
+        x: x,
+        y: y
+    };
+}
+
+function emitStick(event, state) {
+    if (state.right || state.left || state.down || state.up) {
+        Gamepad.emit(event, state);
+    }
+}
+
+/**
+ * Read the first connected pad once and emit events for everything that is
+ * pressed or leaned. It runs automatically while a pad is connected; call it
+ * yourself to drive the pad from your own game loop.
+ */
+Gamepad.poll = function () {
+    var pad = getActivePad();
+    if (!pad) {
+        return;
+    }
+
+    emitStick(EVENTS.JOYSTICK_LEFT, stickState(pad, AXES.LEFT_X, AXES.LEFT_Y));
+    emitStick(EVENTS.JOYSTICK_RIGHT, stickState(pad, AXES.RIGHT_X, AXES.RIGHT_Y));
+
+    BUTTON_EVENTS.forEach(function (entry) {
+        if (isPressed(pad, entry[0])) {
+            Gamepad.emit(entry[1]);
+        }
+    });
+};
+
+function start() {
+    if (timer === null) {
+        timer = setInterval(Gamepad.poll, Gamepad.POLL_INTERVAL);
+    }
+}
+
+function stop() {
+    if (timer !== null && getActivePad() === null) {
+        clearInterval(timer);
+        timer = null;
+    }
+}
+
+// Nothing to listen to without a browser, e.g. during server-side rendering.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('gamepadconnected', function (evt) {
-        // console.info('Gamepad: Connected: ', evt);
         console.info('Gamepad: Connected: ' + evt.gamepad.id);
-        // window.requestAnimationFrame(update, document.body);
-        waiting = window.setInterval(update, 180);
+        start();
     });
 
     window.addEventListener('gamepaddisconnected', function (evt) {
-        // console.info('Gamepad: Disconnected: ', evt);
         console.info('Gamepad: Disconnected: ' + evt.gamepad.id);
-        // window.cancelRequestAnimationFrame(update);
-        window.clearInterval(waiting);
+        stop();
     });
 }
 
-// Exports
 module.exports = Gamepad;
-
-// Update as quick as browser can.
-// window.requestAnimationFrame(update, document.body);
-// window.requestAnimationFrame(update);
